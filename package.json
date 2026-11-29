@@ -1,0 +1,12 @@
+{
+  "name": "study-guides",
+  "private": true,
+  "type": "module",
+  "description": "Static study guides. The only server code is api/progress.js (cross-device checklist sync).",
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

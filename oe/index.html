@@ -37,6 +37,15 @@
   .bar { height:8px; border:1px solid var(--line); background:var(--bg); margin-top:.35rem; }
   .bar > span { display:block; height:100%; width:0; background:var(--accent); }
   .hint { font-size:.9rem; color:var(--muted); margin:.5rem 0 0; }
+  .sync-box { margin-top:1rem; padding-top:1rem; border-top:1px solid var(--line); }
+  .sync-box .oe-row { margin-top:.6rem; }
+  .sync-panel { margin-top:.75rem; border:1px solid var(--ink); background:var(--bg); padding:.9rem 1rem; }
+  .sync-panel p { margin:0 0 .6rem; font-size:.92rem; }
+  .sync-code { font-family:"Courier New",Courier,monospace; font-size:1.05rem; font-weight:700; letter-spacing:.04em; word-break:break-word; user-select:all; margin:0 0 .75rem; }
+  .sync-input { font:inherit; font-family:"Courier New",Courier,monospace; font-size:1rem; color:var(--ink); background:var(--bg); border:1px solid var(--ink); border-radius:0; padding:.45rem .6rem; min-height:44px; width:100%; max-width:24rem; }
+  .sync-input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .sync-msg { color:var(--accent); font-weight:600; }
+  .sync-msg.is-error { color:var(--danger, #b00020); }
   .checklist { padding:0; }
   .checklist .panel-body { padding-top:.4rem; }
   .checklist summary .cl-count { margin-left:auto; }
@@ -203,7 +212,7 @@
 <li>One question or one concept per focused screen. Avoid a giant wall of text.</li>
 <li>Every question starts with a one-line recall cue and a small answer skeleton before the full answer.</li>
 <li>Reveal the full answer on demand. Keep a “show answer” control obvious and keyboard accessible.</li>
-<li>A visible progress checklist for 24 questions, with completion saved locally. No streak pressure or penalty for leaving and returning.</li>
+<li>A visible progress checklist for 24 questions, with completion saved on this device and, if you turn sync on, on your other devices. No streak pressure or penalty for leaving and returning.</li>
 <li>A “next small step” instruction so the student never has to decide what to do from a blank page.</li>
 <li>Short study blocks with a suggested break, but no compulsory timer, countdown or alarm.</li>
 <li>Use clear headings, short paragraphs, whitespace, bullets and a restrained high-contrast palette. Never rely on colour alone.</li>
@@ -228,7 +237,30 @@
         <span id="progressText">Question 1 of 24 &middot; 0 of 24 complete</span>
         <div class="bar" id="progressBar" role="progressbar" aria-label="Questions completed" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0"><span id="progressFill"></span></div>
       </div>
-            <p class="hint" id="selfTestNote" hidden>Self-test on: keywords and answer skeletons stay hidden until you reveal an answer.</p>
+            <div class="sync-box" id="syncBox" hidden>
+        <p class="hint" id="syncStatus" style="margin-top:0">Progress is saved on this device only.</p>
+        <div class="oe-row">
+          <button class="btn" type="button" id="syncOn">Sync across my devices</button>
+          <button class="btn" type="button" id="syncEnter">I have a sync code</button>
+          <button class="btn" type="button" id="syncShare" hidden>Add another device</button>
+          <button class="btn" type="button" id="syncOff" hidden>Turn off sync</button>
+        </div>
+        <div class="sync-panel" id="syncSharePanel" hidden>
+          <p>On your other device, open this page and choose <strong>I have a sync code</strong>, or open the link below. Anyone with this code can see and change your progress here, so keep it private.</p>
+          <p class="sync-code" id="syncCodeText"></p>
+          <div class="oe-row">
+            <button class="btn" type="button" id="syncCopyCode">Copy code</button>
+            <button class="btn" type="button" id="syncCopyLink">Copy link</button>
+          </div>
+        </div>
+        <div class="sync-panel" id="syncEnterPanel" hidden>
+          <p><label for="syncInput">Paste the sync code from your other device</label></p>
+          <input class="sync-input" id="syncInput" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxxx xxxxx xxxxx xxxxx xxxxx">
+          <div class="oe-row"><button class="btn" type="button" id="syncLink">Link this device</button></div>
+        </div>
+        <p class="hint sync-msg" id="syncMsg" role="status" hidden></p>
+      </div>
+      <p class="hint" id="selfTestNote" hidden>Self-test on: keywords and answer skeletons stay hidden until you reveal an answer.</p>
     </div>
 
     <nav class="jump-nav" aria-label="Sections">
@@ -1206,6 +1238,7 @@
     .section-block > h2, .sec-kicker, .section-intro { display:block !important; }
   </style>
 </noscript>
+<script src="/assets/sync.js"></script>
 <script>
 (function () {
   'use strict';
@@ -1214,6 +1247,8 @@
   var ids = qs.map(function (q) { return q.getAttribute('data-id'); });
   var body = document.body;
   var state = { done: {}, index: 0, mode: 'focus', selftest: false };
+  var sync = window.SGSync ? window.SGSync.create('oe') : null;
+  var startIndex = 0;
   var el = {
     modeFocus: document.getElementById('modeFocus'),
     modeAll: document.getElementById('modeAll'),
@@ -1269,6 +1304,7 @@
 
   function syncDone(id, val) {
     if (val) state.done[id] = true; else delete state.done[id];
+    if (sync) sync.set(id, val ? 1 : 0);
     setChecked(id, val);
     updateProgress();
     save();
@@ -1293,6 +1329,7 @@
   function show(i, opts) {
     opts = opts || {};
     state.index = clamp(i);
+    if (sync) sync.set('_index', state.index);
     qs.forEach(function (q, idx) { q.classList.toggle('is-current', idx === state.index); });
     if (opts.scroll) scrollTo(qs[state.index]);
     if (opts.focus) {
@@ -1331,6 +1368,11 @@
   }
 
   load();
+  startIndex = state.index;
+  if (sync) {
+    ids.forEach(function (id) { if (state.done[id]) sync.seed(id, 1); });
+    sync.seed('_index', state.index);
+  }
   applySelfTest();
   setMode(state.mode);
   show(state.index);
@@ -1354,7 +1396,7 @@
       var b = q.querySelector('.reveal');
       if (b) { b.setAttribute('aria-expanded', 'false'); b.textContent = 'Show answer'; }
     });
-    ids.forEach(function (id) { setChecked(id, false); });
+    ids.forEach(function (id) { setChecked(id, false); if (sync) sync.set(id, 0); });
     show(0, { scroll: true, focus: true });
     el.live.textContent = 'Progress reset. Starting at A1.';
   });
@@ -1395,6 +1437,111 @@
     var t = a ? document.getElementById(a.getAttribute('href').slice(1)) : null;
     while (t) { if (t.tagName === 'DETAILS') t.open = true; t = t.parentElement; }
   });
+
+  /* ---- Cross-device sync (optional; progress also stays in this browser) ---- */
+  (function initSync() {
+    var box = document.getElementById('syncBox');
+    if (!sync || !window.SGSync || !box || !window.fetch) return;
+    var SG = window.SGSync;
+    box.hidden = false;
+    var $ = function (id) { return document.getElementById(id); };
+    var ui = {
+      status: $('syncStatus'), on: $('syncOn'), enter: $('syncEnter'), share: $('syncShare'), off: $('syncOff'),
+      sharePanel: $('syncSharePanel'), enterPanel: $('syncEnterPanel'), codeText: $('syncCodeText'),
+      copyCode: $('syncCopyCode'), copyLink: $('syncCopyLink'), input: $('syncInput'), link: $('syncLink'), msg: $('syncMsg')
+    };
+
+    function say(text, isError) {
+      ui.msg.textContent = text || '';
+      ui.msg.hidden = !text;
+      ui.msg.classList.toggle('is-error', !!isError);
+    }
+
+    function render(s) {
+      var on = s.enabled;
+      ui.on.hidden = on; ui.enter.hidden = on; ui.share.hidden = !on; ui.off.hidden = !on;
+      if (!on) { ui.sharePanel.hidden = true; }
+      if (on) ui.enterPanel.hidden = true;
+      var t;
+      if (!on) t = 'Progress is saved on this device only. Turn on sync to keep it on your other devices too.';
+      else if (s.state === 'syncing') t = 'Syncing\u2026';
+      else if (s.state === 'offline') t = 'Offline. Your ticks are saved on this device and will sync when you are back online.';
+      else if (s.state === 'error') t = 'This sync code was not accepted. Turn sync off, then link again with a code from your other device.';
+      else if (s.lastSync) t = 'Sync is on. Last synced ' + new Date(s.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.';
+      else t = 'Sync is on.';
+      ui.status.textContent = t;
+    }
+
+    SG.onStatus(render);
+
+    function applyRemote(changed, info) {
+      var moved = false, touched = 0;
+      changed.forEach(function (id) {
+        if (id === '_index') {
+          var v = sync.get('_index');
+          if (info.initial && state.index === startIndex && typeof v === 'number') { state.index = clamp(v); moved = true; }
+          return;
+        }
+        if (ids.indexOf(id) < 0) return;
+        var on = sync.get(id) === 1;
+        if ((state.done[id] === true) === on) return;
+        if (on) state.done[id] = true; else delete state.done[id];
+        setChecked(id, on);
+        touched++;
+      });
+      if (moved) show(state.index); else if (touched) save();
+      if (touched || moved) updateProgress();
+      if (touched && !info.initial) el.live.textContent = 'Progress updated from another device. ' + countDone() + ' of ' + ids.length + ' complete.';
+    }
+    sync.onChange(applyRemote);
+
+    function fail(e) { say((e && e.message) || 'Something went wrong.', true); }
+
+    ui.on.addEventListener('click', function () {
+      try { SG.enable(); } catch (e) { return fail(e); }
+      ui.codeText.textContent = SG.code();
+      ui.sharePanel.hidden = false;
+      say('');
+    });
+    ui.share.addEventListener('click', function () {
+      ui.codeText.textContent = SG.code();
+      ui.sharePanel.hidden = !ui.sharePanel.hidden;
+      say('');
+    });
+    ui.enter.addEventListener('click', function () {
+      ui.enterPanel.hidden = !ui.enterPanel.hidden;
+      say('');
+      if (!ui.enterPanel.hidden) ui.input.focus();
+    });
+    ui.link.addEventListener('click', function () {
+      try { SG.link(ui.input.value); } catch (e) { return fail(e); }
+      ui.input.value = '';
+      say('This device is linked. Your progress is merging now.');
+      el.live.textContent = 'This device is linked to your sync code.';
+    });
+    ui.input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ui.link.click(); } });
+    ui.off.addEventListener('click', function () {
+      if (!window.confirm('Turn off sync on this device? Your progress stays here, but stops updating with your other devices.')) return;
+      SG.unlink();
+      say('Sync is off on this device.');
+    });
+
+    function copy(text, done) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { say(done); }, function () { say('Could not copy. Select the code and copy it by hand.', true); });
+      } else { say('Select the code and copy it by hand.', true); }
+    }
+    ui.copyCode.addEventListener('click', function () { copy(SG.code(), 'Code copied.'); });
+    ui.copyLink.addEventListener('click', function () { copy(SG.linkUrl(), 'Link copied. Open it on your other device.'); });
+
+    // Opened from a link sent by another device?
+    var incoming = SG.linkFromHash();
+    if (incoming) {
+      var ok = !SG.enabled() || window.confirm('This device already has a sync code. Switch to the code from the link you opened?');
+      if (ok) { try { SG.link(incoming); say('This device is linked. Your progress is merging now.'); } catch (e) { fail(e); } }
+    }
+    SG.start();
+  })();
 
   var printOpen = [];
   window.addEventListener('beforeprint', function () {
