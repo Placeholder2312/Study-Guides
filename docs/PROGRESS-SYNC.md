@@ -32,5 +32,6 @@ Link and enable controls: copy the `#syncBox` markup, styles and `initSync` bloc
 
 ## Operating notes
 
-- A public write endpoint can be spammed with new codes; keep the Vercel Firewall rate limit on `/api/progress`.
+- A public write endpoint can be spammed with new codes. **Rate limit not applied yet** (the tooling used to set this up lacked firewall permission). Add it in the Vercel dashboard: Project → Firewall → Add rule, "Rate limit progress sync": If Request Path equals `/api/progress`, then Rate Limit, fixed window, 60 requests per 60 seconds, key IP, action Deny. Normal use is about 2 requests per minute per device.
+- Live check done 28 Nov 2026 against production (auth, merge by timestamp, size limits, key isolation, same-origin). One throwaway test document remains in the store and expires by itself.
 - To wipe everything: delete the `study-guides-progress` store in Vercel Storage.
