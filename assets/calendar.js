@@ -14,16 +14,16 @@
   // Exam dates as YYYY-MM-DD. `sem` is the semester number (1, 2 or 3).
   // Every subject in the same semester gets the same highlight style.
   var EXAMS = [
-    { date: '2026-11-17', sem: 3, name: 'Maths' },
-    { date: '2026-11-19', sem: 3, name: 'DSGT' },
-    { date: '2026-11-21', sem: 3, name: 'AOA' },
-    { date: '2026-11-25', sem: 3, name: 'COA' },
-    { date: '2026-11-27', sem: 3, name: 'OE' },
-    { date: '2026-12-04', sem: 2, name: 'Maths' },
-    { date: '2026-12-10', sem: 1, name: 'Physics' },
-    { date: '2026-12-11', sem: 2, name: 'Physics' },
-    { date: '2026-12-16', sem: 1, name: 'Mechanics' },
-    { date: '2026-12-18', sem: 1, name: 'BEEE' }
+    { date: '2026-11-17', sem: 3, name: 'Maths', href: '/maths' },
+    { date: '2026-11-19', sem: 3, name: 'DSGT', href: '/dsgt' },
+    { date: '2026-11-21', sem: 3, name: 'AOA', href: '/aoa' },
+    { date: '2026-11-25', sem: 3, name: 'COA', href: '/coa' },
+    { date: '2026-11-27', sem: 3, name: 'OE', href: '/oe' },
+    { date: '2026-12-04', sem: 2, name: 'Maths', href: '/applied-mathematics-ii' },
+    { date: '2026-12-10', sem: 1, name: 'Physics', href: '/applied-physics' },
+    { date: '2026-12-11', sem: 2, name: 'Physics', href: '/semiconductor-physics' },
+    { date: '2026-12-16', sem: 1, name: 'Mechanics', href: '/engineering-mechanics' },
+    { date: '2026-12-18', sem: 1, name: 'BEEE', href: '/beee' }
   ];
   var byDate = {};
   EXAMS.forEach(function (e) {
@@ -149,9 +149,37 @@
     return iso(n.getFullYear(), n.getMonth(), n.getDate());
   }
 
+  // Use the same exam schedule and past-date rule as the calendar to tape
+  // only subject cards whose scheduled exam date has passed.
+  function syncCompletedCards(today) {
+    EXAMS.forEach(function (exam) {
+      var card = document.querySelector('.card[href="' + exam.href + '"]');
+      if (!card) return;
+      var done = exam.date < today;
+      card.classList.toggle('done', done);
+      var tag = card.querySelector('.tape-tag');
+      if (done && !tag) {
+        tag = el('span', 'tape-tag', 'Exam done');
+        card.insertBefore(tag, card.firstChild);
+      } else if (!done && tag) {
+        card.removeChild(tag);
+      }
+      var status = card.querySelector('.go');
+      if (status) {
+        var baseText = status.getAttribute('data-base-text');
+        if (baseText === null) {
+          baseText = status.textContent.replace(/^Exam done\\s*·\\s*/, '');
+          status.setAttribute('data-base-text', baseText);
+        }
+        status.textContent = done ? 'Exam done · ' + baseText : baseText;
+      }
+    });
+  }
+
   function render() {
     var now = new Date();
     renderedFor = todayKey();
+    syncCompletedCards(renderedFor);
     host.textContent = '';
     if (keyHost) keyHost.textContent = '';
     var months = [];
