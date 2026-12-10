@@ -168,7 +168,7 @@
       if (status) {
         var baseText = status.getAttribute('data-base-text');
         if (baseText === null) {
-          baseText = status.textContent.replace(/^Exam done\\s*·\\s*/, '');
+          baseText = status.textContent.replace(/^Exam done\s*·\s*/, '');
           status.setAttribute('data-base-text', baseText);
         }
         status.textContent = done ? 'Exam done · ' + baseText : baseText;
