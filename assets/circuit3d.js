@@ -262,6 +262,63 @@ function buildScene(P, A) {
   return B;
 }
 
+
+/* ---------------------------------------------------------------- upright transformer */
+const GTORF = new THREE.TorusGeometry(1, 0.16, 4, 12).toNonIndexed();
+function relPath(d) {
+  const out = []; let cur = null, x = 0, y = 0, sx = 0, sy = 0, m;
+  const re = /([MLHVZmlhvz])([^MLHVZmlhvz]*)/g;
+  while ((m = re.exec(d))) {
+    const c = m[1], v = (m[2].match(/-?\d*\.?\d+/g) || []).map(Number), r = c === c.toLowerCase();
+    if (c === 'M' || c === 'm') { x = (r && cur ? x : 0) * 1 + v[0]; y = (r && cur ? y : 0) + v[1]; sx = x; sy = y; cur = [[x, y]]; out.push(cur); }
+    else if (c === 'L' || c === 'l') { for (let i = 0; i + 1 < v.length; i += 2) { x = r ? x + v[i] : v[i]; y = r ? y + v[i + 1] : v[i + 1]; cur.push([x, y]); } }
+    else if (c === 'H' || c === 'h') v.forEach((a) => { x = r ? x + a : a; cur.push([x, y]); });
+    else if (c === 'V' || c === 'v') v.forEach((a) => { y = r ? y + a : a; cur.push([x, y]); });
+    else cur.push([sx, sy]);
+  }
+  return out.filter((q) => q.length > 1);
+}
+function stroke_(n) { for (let e = n; e && e.nodeType === 1; e = e.parentNode) { const s = e.getAttribute && e.getAttribute('stroke'); if (s) return colName(s); } return 'ink'; }
+
+function buildUp(svg, P) {
+  const B = {}, bt = (k) => B[k] || (B[k] = new Batch());
+  const X = (x) => (x - P.W / 2) / U, Y = (y) => (P.H / 2 - y) / U;
+  const box = (k, cx, cy, cz, sx, sy, sz) => bt(k).add(GB, P3(cx, cy, cz), QI, S3.set(sx, sy, sz).clone());
+  const arcs = [], rects = [];
+  svg.querySelectorAll('rect').forEach((r) => { if (!r.closest('defs')) rects.push({ x: +r.getAttribute('x'), y: +r.getAttribute('y'), w: +r.getAttribute('width'), h: +r.getAttribute('height') }); });
+  const lines = [];
+  svg.querySelectorAll('path').forEach((n) => {
+    if (n.closest('defs') || n.closest('marker')) return;
+    const d = n.getAttribute('d') || '', col = stroke_(n);
+    if (/a/.test(d)) { let m; const re = /M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*a\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s+0\s+0\s+1\s+(-?[\d.]+)[\s,]+(-?[\d.]+)/g; while ((m = re.exec(d))) arcs.push({ x: +m[1] + +m[5] / 2, y: +m[2], w: Math.abs(+m[5]) }); }
+    else if (!/[csqCSQ]/.test(d) && col !== 'muted') relPath(d).forEach((pl) => lines.push({ pts: pl, col }));
+  });
+  const lw = (arcs[0] ? arcs[0].w : 50) / U, depth = Math.max(4.2, lw * 0.95), cy0 = 0;
+  /* core */
+  let minY = 1e9;
+  if (rects.length === 1) {
+    const r = rects[0], x0 = X(r.x), x1 = X(r.x + r.w), y0 = Y(r.y), y1 = Y(r.y + r.h), yh = lw * 0.6;
+    box('muted', x0 + lw / 2, (y0 + y1) / 2, 0, lw, y0 - y1, depth); box('muted', x1 - lw / 2, (y0 + y1) / 2, 0, lw, y0 - y1, depth);
+    box('muted', (x0 + x1) / 2, y0 - yh / 2, 0, x1 - x0 - 2 * lw + 0.2, yh, depth); box('muted', (x0 + x1) / 2, y1 + yh / 2, 0, x1 - x0 - 2 * lw + 0.2, yh, depth);
+    minY = y1;
+  } else rects.forEach((r) => { const y1 = Y(r.y + r.h); minY = Math.min(minY, y1); box('muted', X(r.x + r.w / 2), (Y(r.y) + y1) / 2, 0, r.w / U, r.h / U, depth * (r.w / U > lw * 3 ? 1 : 1)); });
+  /* coils */
+  const Rr = Math.hypot(lw, depth) / 2 * 1.12;
+  arcs.forEach((a) => bt('accent').add(GTORF, P3(X(a.x), Y(a.y), 0), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), S3.set(Rr, Rr * 1.05, Rr).clone()));
+  /* wires, arrows */
+  const seg = (k, a, b, w) => {
+    const ax = X(a[0]), ay = Y(a[1]), bx = X(b[0]), by = Y(b[1]), l = Math.hypot(bx - ax, by - ay);
+    if (l < 1e-4) return;
+    bt(k).add(GB, P3((ax + bx) / 2, (ay + by) / 2, 0), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(by - ay, bx - ax)), S3.set(l, w, w).clone());
+  };
+  lines.forEach((L) => { for (let i = 0; i < L.pts.length - 1; i++) seg(L.col, L.pts[i], L.pts[i + 1], L.col === 'accent' ? 0.55 : 0.4); L.pts.forEach((q) => box(L.col, X(q[0]), Y(q[1]), 0, L.col === 'accent' ? 0.55 : 0.4, L.col === 'accent' ? 0.55 : 0.4, 0.4)); });
+  P.circles.forEach((c) => { if (c.r >= 15) bt('ink').add(GTORF, P3(X(c.x), Y(c.y), 0), QI, S3.set(c.r / U, c.r / U, c.r / U).clone()); });
+  /* base */
+  box('line', 0, minY - 0.4, 0, P.W / U * 0.9, 0.5, depth + 3);
+  P.zFront = depth / 2 + 0.4;
+  return B;
+}
+
 /* ---------------------------------------------------------------- theme */
 const FALLBACK = { ink: '#0a0a0a', accent: '#1d4ed8', muted: '#444444', soft: '#eef2ff', hi: '#f0f0f0', line: '#cccccc' };
 function themeColors() {
@@ -322,12 +379,13 @@ function fit(f) {
   const cam = f.cam, hw = f.P.W / 2 / U, hd = f.P.H / 2 / U, th = Math.tan(rad(cam.fov) / 2);
   cam.aspect = f.w / f.h; cam.updateProjectionMatrix();
   const pts = [];
-  [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => [-1, 2.8].forEach((y) => pts.push(P3(sx * hw, y, sz * hd)))));
+  if (f.up) [-1, 1].forEach((sx) => [-1, 1].forEach((sy) => [-1, 1].forEach((sz) => pts.push(P3(sx * hw, sy * hd, sz * 5)))));
+  else [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => [-1, 2.8].forEach((y) => pts.push(P3(sx * hw, y, sz * hd)))));
   let d = 80;
   for (let it = 0; it < 4; it++) {
     let need = 0;
-    [-YAW, 0, YAW].forEach((yw) => {
-      place(cam, yw, PITCH, d); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    [f.y0 - YAW, f.y0, f.y0 + YAW].forEach((yw) => {
+      place(cam, yw, f.p0, d); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
       pts.forEach((c) => { const p = c.clone().applyMatrix4(cam.matrixWorldInverse), z = -p.z; need = Math.max(need, Math.abs(p.x / z) / (th * cam.aspect), Math.abs(p.y / z) / th); });
     });
     d = d * need / 0.97;
@@ -348,7 +406,7 @@ function draw(f) {
   const sc = f.w / f.P.W;
   f.cam.updateMatrixWorld();
   f.labels.forEach((l) => {
-    V3.set(l.wx, 1.0, l.wz).project(f.cam);
+    V3.set(l.wx, l.wy, l.wz).project(f.cam);
     l.e.style.transform = 'translate(' + ((V3.x * 0.5 + 0.5) * f.w).toFixed(1) + 'px,' + ((-V3.y * 0.5 + 0.5) * f.h).toFixed(1) + 'px) translate(' + l.tx + ',-50%)';
     l.e.style.fontSize = Math.max(9.5, l.size * sc * 0.95).toFixed(1) + 'px';
   });
@@ -371,23 +429,29 @@ function size(f) {
 function build(f) {
   try {
     const svg = f.fig.querySelector('svg');
-    f.P = parse(svg); const A = analyse(f.P), B = buildScene(f.P, A), tc = themeColors();
+    f.P = parse(svg); f.up = f.fig.getAttribute('data-c3d') === 'transformer';
+    f.y0 = f.up ? -18 : 0; f.p0 = f.up ? 12 : PITCH;
+    const A = f.up ? null : analyse(f.P), B = f.up ? buildUp(svg, f.P) : buildScene(f.P, A), tc = themeColors();
     f.scene = new THREE.Scene(); f.mats = {};
     Object.keys(B).forEach((k) => { f.mats[k] = new THREE.MeshLambertMaterial({ color: tc[k] || tc.ink, flatShading: true }); f.scene.add(B[k].mesh(f.mats[k])); });
     f.scene.add(new THREE.AmbientLight(0xffffff, 1.9));
     const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-8, 16, 10); f.scene.add(sun);
     f.cam = new THREE.PerspectiveCamera(28, 1, 1, 400);
-    f.yaw = 0; f.pitch = PITCH;
+    f.yaw = f.y0; f.pitch = f.p0;
 
     const title = (svg.querySelector('title') || {}).textContent || 'Circuit diagram';
     f.wrap = el('div', 'c3d'); f.cv = el('canvas'); f.cv.tabIndex = 0; f.cv.setAttribute('role', 'img');
     f.cv.setAttribute('aria-label', title + '. 3D model: drag or use the arrow keys to rotate.');
     f.ctx = f.cv.getContext('2d');
     const lab = el('div', 'c3d-labels'); lab.setAttribute('aria-hidden', 'true');
-    f.labels = f.P.texts.map((t) => {
+    const T = f.P.texts.slice();
+    for (let i = T.length - 1; i > 0; i--) { const a = T[i - 1], b = T[i]; if (a.x === b.x && a.anchor === b.anchor && b.y - a.y > 0 && b.y - a.y <= 16 && !a.merged) { a.lines = (a.lines || [a.node]).concat([b.node]); a.extra = (a.extra || 0) + 1; T.splice(i, 1); } }
+    f.labels = T.map((t) => {
       const e = el('span', 'c3d-l' + (t.bold ? ' b' : '') + (t.col === 'accent' ? ' a' : t.col === 'muted' ? ' m' : ''));
-      fillLabel(e, t.node); lab.appendChild(e);
-      return { e, wx: (t.x - f.P.W / 2) / U, wz: (t.y - t.size * 0.32 - f.P.H / 2) / U, size: t.size, tx: t.anchor === 'middle' ? '-50%' : t.anchor === 'end' ? '-100%' : '0' };
+      (t.lines || [t.node]).forEach((nd, i) => { if (i) e.appendChild(document.createElement('br')); fillLabel(e, nd); });
+      if (t.lines) e.style.lineHeight = '1.15'; else if (t.node.textContent.length > 22) { e.style.whiteSpace = 'normal'; e.style.maxWidth = '12em'; }
+      lab.appendChild(e);
+      return f.up ? { e, wx: (t.x - f.P.W / 2) / U, wy: (f.P.H / 2 - t.y + t.size * 0.32) / U, wz: f.P.zFront, size: t.size, tx: t.anchor === 'middle' ? '-50%' : t.anchor === 'end' ? '-100%' : '0' } : { e, wx: (t.x - f.P.W / 2) / U, wy: 1.0, wz: (t.y - t.size * 0.32 - f.P.H / 2) / U, size: t.size, tx: t.anchor === 'middle' ? '-50%' : t.anchor === 'end' ? '-100%' : '0' };
     });
     f.wrap.appendChild(f.cv); f.wrap.appendChild(lab);
 
@@ -412,14 +476,15 @@ function build(f) {
 
 function wire(f) {
   const cv = f.cv; let drag = null, lastTap = 0;
-  const reset = () => { f.yaw = 0; f.pitch = PITCH; render(f); };
+  const reset = () => { f.yaw = f.y0; f.pitch = f.p0; render(f); };
+  const pmin = () => (f.up ? 2 : 38), pmax = () => (f.up ? 30 : 78);
   cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: f.yaw, pitch: f.pitch, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } });
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
-    f.yaw = Math.max(-YAW, Math.min(YAW, drag.yaw + dx * 0.35));
-    if (e.pointerType !== 'touch') f.pitch = Math.max(38, Math.min(78, drag.pitch + dy * 0.3));
+    f.yaw = Math.max(f.y0 - YAW, Math.min(f.y0 + YAW, drag.yaw + dx * 0.35));
+    if (e.pointerType !== 'touch') f.pitch = Math.max(pmin(), Math.min(pmax(), drag.pitch + dy * 0.3));
     render(f);
   });
   const up = () => {
@@ -428,11 +493,11 @@ function wire(f) {
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { drag = null; });
   cv.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') f.yaw = Math.max(-YAW, f.yaw - 5);
-    else if (e.key === 'ArrowRight') f.yaw = Math.min(YAW, f.yaw + 5);
-    else if (e.key === 'ArrowUp') f.pitch = Math.min(78, f.pitch + 4);
-    else if (e.key === 'ArrowDown') f.pitch = Math.max(38, f.pitch - 4);
-    else if (e.key === 'Home') { f.yaw = 0; f.pitch = PITCH; } else return;
+    if (e.key === 'ArrowLeft') f.yaw = Math.max(f.y0 - YAW, f.yaw - 5);
+    else if (e.key === 'ArrowRight') f.yaw = Math.min(f.y0 + YAW, f.yaw + 5);
+    else if (e.key === 'ArrowUp') f.pitch = Math.min(pmax(), f.pitch + 4);
+    else if (e.key === 'ArrowDown') f.pitch = Math.max(pmin(), f.pitch - 4);
+    else if (e.key === 'Home') { f.yaw = f.y0; f.pitch = f.p0; } else return;
     e.preventDefault(); render(f);
   });
 }
