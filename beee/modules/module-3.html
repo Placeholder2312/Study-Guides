@@ -419,24 +419,47 @@ a:hover, a:focus-visible {
         <path d="M120 95a28 9 0 0 1 56 0M120 113a28 9 0 0 1 56 0M120 131a28 9 0 0 1 56 0M120 149a28 9 0 0 1 56 0M120 167a28 9 0 0 1 56 0M120 185a28 9 0 0 1 56 0M120 203a28 9 0 0 1 56 0" />
         <path d="M464 95a28 9 0 0 1 56 0M464 113a28 9 0 0 1 56 0M464 131a28 9 0 0 1 56 0M464 149a28 9 0 0 1 56 0M464 167a28 9 0 0 1 56 0M464 185a28 9 0 0 1 56 0M464 203a28 9 0 0 1 56 0M464 221a28 9 0 0 1 56 0" />
       </g>
+      <g fill="none" stroke="var(--accent)" stroke-width="1.6">
+        <path d="M205 100H395V230H205Z" />
+      </g>
       <g stroke="var(--muted)" stroke-width="1">
         <path d="M120 120h-46" />
         <path d="M520 120h46" />
         <path d="M300 35v-22" />
       </g>
       <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="var(--muted)">
-        <text x="10" y="112">Primary</text>
+        <text x="10" y="112">(2) Primary</text>
         <text x="10" y="126">N₁ turns</text>
         <text x="10" y="140">AC in</text>
-        <text x="566" y="112">Secondary</text>
+        <text x="566" y="112">(3) Secondary</text>
         <text x="566" y="126">N₂ turns</text>
         <text x="566" y="140">to load</text>
-        <text x="306" y="10">laminated core</text>
-        <text x="306" y="318">core = closed low-reluctance path for flux</text>
+        <text x="306" y="10">(1) laminated core</text>
+        <text x="300" y="150" text-anchor="middle">(4) flux Φ</text>
+        <text x="306" y="318">core = low-reluctance path for flux</text>
       </g>
     </svg></div>
     <p class="figcap"><strong>Figure 1.</strong> Construction of a single-phase transformer. The core is a closed loop of thin, varnish-insulated silicon-steel sheets (laminations). Both windings are wound on the same core but are electrically separate — the only link between them is magnetic flux.</p>
   </figure>
+
+  <div class="small" style="border:1px solid var(--line);padding:.7rem .9rem;margin:.6rem 0">
+    <strong>Read the figure — numbers match the model</strong>
+    <table>
+      <tr><th scope="col">No.</th><th scope="col">Part</th><th scope="col">What it does (write this)</th></tr>
+      <tr><td>1</td><td>Laminated core</td><td>Thin silicon-steel sheets, insulated from each other. Gives the flux an easy (low-reluctance) closed path and links both windings. Laminations cut eddy-current loss.</td></tr>
+      <tr><td>2</td><td>Primary winding (N₁ turns)</td><td>Connected to the AC supply. Its current sets up the alternating flux.</td></tr>
+      <tr><td>3</td><td>Secondary winding (N₂ turns)</td><td>Connected to the load. The changing flux induces the EMF in it. Not electrically joined to the primary.</td></tr>
+      <tr><td>4</td><td>Flux Φ</td><td>Alternating flux that circulates around the core. It is the only link between the windings (mutual induction).</td></tr>
+    </table>
+    <p style="margin:.5rem 0 .2rem"><strong>Exam checklist for “draw and label a transformer”</strong></p>
+    <ul>
+      <li>Draw a closed rectangular core with the two windings on separate limbs.</li>
+      <li>Label primary (N₁, V₁, supply side), secondary (N₂, V₂, load side) and the core.</li>
+      <li>State: same flux links both windings, no electrical connection, works on AC only.</li>
+      <li>Add one line on why the core is laminated (reduces eddy-current loss).</li>
+    </ul>
+  </div>
+
 
   <h3>1 · The core</h3>
   <p>The core is built from thin sheets of <strong>silicon steel</strong>, stacked and insulated from each other. It does two jobs: it gives the flux an easy (low-reluctance) path, and it couples the two windings so that the same flux links both. Laminations matter: a solid iron block would let induced currents — eddy currents — circulate inside it and waste energy as heat (see <a href="#losses">§7</a>).</p>
